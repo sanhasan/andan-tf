@@ -19,10 +19,9 @@ class EncoderBlock(nn.Module):
 
     def attention(self, tokens):
         batch_size, token_count, dim = tokens.shape
-        # Проекция выдаёт три вектора длины dim для каждого токена.
         q, k, v = self.qkv(tokens).chunk(3, dim=-1)
 
-        # Ставим токены и признаки последними, чтобы считать внимание отдельно для каждого head.
+        # Ставим токены и признаки последними, чтобы считать внимание отдельно для каждой головы
         head_shape = (batch_size, token_count, self.num_heads, self.head_dim)
         q = q.reshape(head_shape).transpose(1, 2)
         k = k.reshape(head_shape).transpose(1, 2)
@@ -32,12 +31,11 @@ class EncoderBlock(nn.Module):
         weights = scores.softmax(dim=-1)
         attended = weights @ v
 
-        # Для каждого токена собираем признаки всех attention heads в один вектор.
+        # Для каждого токена собираем признаки всех attention heads в один вектор
         attended = attended.transpose(1, 2).reshape(batch_size, token_count, dim)
         return self.attention_output(attended)
 
     def forward(self, tokens):
-        # После каждого шага добавляем результат к входу этого шага.
         tokens = tokens + self.attention(self.attention_norm(tokens))
         return tokens + self.mlp(self.mlp_norm(tokens))
 

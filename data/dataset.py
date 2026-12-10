@@ -6,11 +6,15 @@ from torchvision import transforms
 from torchvision.datasets import CIFAR10
 
 
+DEFAULT_DATA_FRACTION = 1
+
+
 class ImageSubset(Dataset):
     def __init__(self, dataset, indices, transform):
         self.dataset = dataset
         self.indices = indices
         self.transform = transform
+        self.targets = np.asarray(dataset.targets)[indices]
 
     def __len__(self):
         return len(self.indices)
@@ -35,7 +39,21 @@ def channel_statistics(images, indices):
     return mean.tolist(), std.tolist()
 
 
-def prepare_data(root="dataset", seed=42, train_size=None):
+def evaluation_transform(mean, std):
+    return transforms.Compose([transforms.ToTensor(), transforms.Normalize(mean, std)])
+
+# если хотим взять часть датасета
+def first_per_class(indices, labels, fraction):
+    targets = np.asarray(labels)[indices]
+    keep = np.zeros(len(indices), dtype=bool)
+    for label in np.unique(targets):
+        positions = np.flatnonzero(targets == label)
+        count = int(len(positions) * fraction)
+        keep[positions[:count]] = True
+    return indices[keep]
+
+
+def prepare_data(root="dataset", seed=24422442, train_size=None, data_fraction=1.0):
     source = CIFAR10(root, train=True, download=True)
     labels = np.array(source.targets)
     train_indices, val_indices = train_test_split(
@@ -48,6 +66,11 @@ def prepare_data(root="dataset", seed=42, train_size=None):
             stratify=labels[train_indices],
         )
 
+    test = CIFAR10(root, train=False)
+    train_indices = first_per_class(train_indices, labels, data_fraction)
+    val_indices = first_per_class(val_indices, labels, data_fraction)
+    test_indices = first_per_class(np.arange(len(test)), test.targets, data_fraction)
+
     mean, std = channel_statistics(source.data, train_indices)
     normalize = transforms.Normalize(mean, std)
 
@@ -57,22 +80,19 @@ def prepare_data(root="dataset", seed=42, train_size=None):
         transforms.ToTensor(),
         normalize,
     ])
-    eval_transform = transforms.Compose([
-        transforms.ToTensor(),
-        normalize,
-    ])
+    eval_transform = evaluation_transform(mean, std)
 
     return {
         "train": ImageSubset(source, train_indices, train_transform),
         "val": ImageSubset(source, val_indices, eval_transform),
-        "test": CIFAR10(root, train=False, transform=eval_transform),
+        "test": ImageSubset(test, test_indices, eval_transform),
         "classes": source.classes,
         "mean": mean,
         "std": std,
     }
 
 
-def make_loaders(data, batch_size=128, seed=42):
+def make_loaders(data, batch_size=128, seed=24422442):
     generator = torch.Generator().manual_seed(seed)
     return {
         "train": DataLoader(data["train"], batch_size, shuffle=True, generator=generator),

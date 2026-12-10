@@ -1,0 +1,26 @@
+{
+  "seed": 24422442,
+  "epochs": 6,
+  "batch_size": 128,
+  "threads": 4,
+  "data_fraction": 1,
+  "train_size": 45000,
+  "val_size": 5000,
+  "test_size": 10000,
+  "device": "cpu",
+  "image_size": 32,
+  "memory_format": "channels_last",
+  "optimizer": "AdamW",
+  "learning_rate": 0.0003,
+  "weight_decay": 0.01,
+  "mean": [
+    0.4911352045036766,
+    0.4819837922113288,
+    0.4462298034960512
+  ],
+  "std": [
+    0.24713831453737267,
+    0.24352914376137608,
+    0.2615155911890708
+  ]
+}
